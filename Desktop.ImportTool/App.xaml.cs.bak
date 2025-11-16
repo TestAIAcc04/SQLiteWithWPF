@@ -1,0 +1,55 @@
+﻿using System.Windows;
+using Desktop.ImportTool.Services;
+using Telerik.Windows.Controls;
+
+namespace Desktop.ImportTool
+{
+    public partial class App : Application
+    {
+        private DockingLayoutService dockingService;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            // Create main window (ensure MainWindow.InitializeComponent runs in the constructor)
+            var main = new Views.MainWindow();
+
+            // Find the RadDocking control by name (MainWindow must contain RadDocking x:Name="RadDocking")
+            var docking = main.FindName("RadDocking") as RadDocking;
+            if (docking == null)
+            {
+                // If the control is named differently, update the name in MainWindow.xaml or adjust this lookup.
+                throw new System.InvalidOperationException("RadDocking control named 'RadDocking' not found in MainWindow. Ensure x:Name=\"RadDocking\" is set.");
+            }
+
+            // Create and expose the docking service so DockingBehavior can find it via Application resources.
+            dockingService = new DockingLayoutService(docking);
+            Application.Current.Resources["DockingLayoutService"] = dockingService;
+
+            // Try to construct your MainViewModel with the DockingLayoutService; fall back to a parameterless ctor if unavailable.
+            object vm = null;
+            try
+            {
+                vm = new Desktop.ImportTool.ViewModels.MainViewModel(dockingService);
+            }
+            catch
+            {
+                try { vm = new Desktop.ImportTool.ViewModels.MainViewModel(); }
+                catch { vm = null; }
+            }
+
+            if (vm != null)
+                main.DataContext = vm;
+
+            main.Show();
+
+            dockingService.Initialize();
+
+            this.Exit += (s, args) =>
+            {
+                dockingService?.Shutdown();
+            };
+        }
+    }
+}
